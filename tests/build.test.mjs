@@ -81,20 +81,31 @@ test('Android app version matches package.json', () => {
 
 test('web version points to the Android app; the Android app hides those links', () => {
   const h = dist('index.html'), css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+  const on = /androidPage:\s*true/.test(readFileSync(new URL('../build.mjs', import.meta.url), 'utf8'));
   const home = h.slice(h.indexOf('id="scrHome"'), h.indexOf('</section>', h.indexOf('id="scrHome"')));
-  const link = '<p class="android-link web-only"><a href="/android.html">Also available as an Android app →</a></p>';
-  assert.ok(home.includes(link), 'home-screen link');
-  assert.ok(home.indexOf('class="trust"') < home.indexOf('android-link') && home.indexOf('android-link') < home.indexOf('id="drop"'), 'right under the privacy line');
-  assert.match(h, /Source code<\/a><a class="btn web-only" href="\/android\.html">Android app<\/a>/, 'About: next to Source code');
+  const link = '<p class="android-link web-only"><a href="android.html">Also available as an Android app →</a></p>';
+  if (on) {
+    assert.ok(home.includes(link), 'home-screen link');
+    assert.ok(home.indexOf('class="trust"') < home.indexOf('android-link') && home.indexOf('android-link') < home.indexOf('id="drop"'), 'right under the privacy line');
+    assert.match(h, /Source code<\/a><a class="btn web-only" href="android\.html">Android app<\/a>/, 'About: next to Source code');
+    assert.ok(existsSync(new URL('../dist/android.html', import.meta.url)), 'the page it links to exists');
+  } else {   // not announced yet: no links to it in the page's markup
+    const markup = h.replace(/<style>[\s\S]*?<\/style>/g, '').replace(/<script>[\s\S]*?<\/script>/g, '');
+    assert.ok(!markup.includes('android-link') && !markup.includes('>Android app<'), 'no Android links');
+  }
+  assert.ok(!/href="\/android\.html"/.test(h), 'relative address, so a copy served from a folder still works');
   assert.match(css, /\.native \.web-only\{display:none\}/, 'hidden in the Android app');
   assert.match(css, /html:not\(\.native\) \.native-only\{display:none\}/, 'Android-only buttons hidden on the web');
   assert.match(h, /document\.documentElement\.classList\.add\('native'\)/, 'the Android app marks the page');
   for (const m of h.matchAll(/<a\b[^>]*android\.html[^>]*>/g)) assert.ok(!/target=/.test(m[0]), 'same tab');
-  assert.ok(existsSync(new URL('../dist/android.html', import.meta.url)), 'the page it links to exists');
 });
 
 test('Gradle wrapper download is pinned by checksum', () => {
   const p = readFileSync(new URL('../mobile/android/gradle/wrapper/gradle-wrapper.properties', import.meta.url), 'utf8');
-  assert.match(p, /^distributionUrl=.*gradle-8\.14\.3-all\.zip$/m);
-  assert.match(p, /^distributionSha256Sum=[0-9a-f]{64}$/m);
+  // Gradle's published SHA-256 for each distribution this project has used. The Android build checks the real download
+  // against the file; this catches a version change without a matching checksum before that build runs.
+  const PUBLISHED = { 'gradle-8.14.3-all.zip': 'ed1a8d686605fd7c23bdf62c7fc7add1c5b23b2bbc3721e661934ef4a4911d7c' };
+  const zip = /^distributionUrl=.*\/(gradle-[\d.]+-(?:all|bin)\.zip)$/m.exec(p)?.[1];
+  assert.ok(zip in PUBLISHED, `add Gradle's published checksum for ${zip} here`);
+  assert.equal(/^distributionSha256Sum=(.*)$/m.exec(p)?.[1], PUBLISHED[zip]);
 });

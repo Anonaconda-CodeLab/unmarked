@@ -162,7 +162,7 @@ a.btn.coffee{background:#72a4f2;border-color:#5a8fe0;color:#10213f}
 .thanks{color:var(--muted);font-size:14px;line-height:1.5;margin:4px 4px 6px;text-align:center}
 .thanks a{color:var(--fg);font-weight:500;text-underline-offset:3px}
 html:not(.native) .native-only{display:none}
-.native .web-only{display:none}   /* the web version only: hidden in the Android app */
+.native .web-only{display:none}   /* the web version only: hidden inside the app (see native.js) */
 .intro .android-link{font-size:14px;margin:2px 0 8px}
 .android-link a{color:var(--muted);text-underline-offset:3px}
 .android-link a:hover{color:var(--fg)}
@@ -203,7 +203,7 @@ html:not(.native) .native-only{display:none}
       <h1>Remove the hidden data in your photos and PDFs</h1>
       <p>Photos and documents carry details you can't see: where a photo was taken, which phone took it, who wrote a document and what was deleted from it. Unmarked shows you what's there and removes it.</p>
       <p class="trust"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>Your files never leave this device. Nothing is uploaded.</p>
-      <p class="android-link web-only"><a href="/android.html">Also available as an Android app →</a></p>
+      <p class="android-link web-only"><a href="android.html">Also available as an Android app →</a></p>
     </div>
 
     <label class="drop" id="drop">
@@ -276,7 +276,7 @@ html:not(.native) .native-only{display:none}
       <div><div class="dev-name">About Unmarked</div><div class="dev-meta">Version 0.1.5 · free and open source (GNU GPL v3) · runs entirely on this device</div></div>
       <p class="dev-meta" style="margin:0">© 2026 Anonaconda Code Lab. You may use, share and modify this app under the GNU General Public License v3 or later; it comes with no warranty.</p>
       <p class="dev-meta" style="margin:0">Questions or problems: <a href="mailto:hello@anonacondacodelab.com">hello@anonacondacodelab.com</a>. A description or a screenshot is usually enough; please don't send the files you were cleaning.</p>
-      <div class="acts-row"><button id="btnHelp2" class="btn">User manual</button><a class="btn native-only" href="https://unmarked.anonacondacodelab.com/android.html?v=0.1.5" rel="noopener noreferrer">Check for updates</a><a class="btn" href="https://github.com/Anonaconda-CodeLab/unmarked" rel="noopener noreferrer">Source code</a><a class="btn web-only" href="/android.html">Android app</a><a class="btn coffee" href="https://ko-fi.com/anonacondacodelab" rel="noopener noreferrer">☕ Support on Ko-fi</a></div>
+      <div class="acts-row"><button id="btnHelp2" class="btn">User manual</button><a class="btn native-only" href="https://unmarked.anonacondacodelab.com/android.html?v=0.1.5" rel="noopener noreferrer">Check for updates</a><a class="btn" href="https://github.com/Anonaconda-CodeLab/unmarked" rel="noopener noreferrer">Source code</a><a class="btn web-only" href="android.html">Android app</a><a class="btn coffee" href="https://ko-fi.com/anonacondacodelab" rel="noopener noreferrer">☕ Support on Ko-fi</a></div>
     </div>
     <div class="acts-row"><button class="btn" id="btnAboutBack">Back</button></div>
   </section>
