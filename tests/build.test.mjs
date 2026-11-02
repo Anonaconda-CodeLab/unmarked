@@ -78,3 +78,23 @@ test('Android app version matches package.json', () => {
   assert.match(man, /android\.permission\.INTERNET" tools:node="remove"/);
   assert.match(man, /android\.intent\.action\.SEND_MULTIPLE/);
 });
+
+test('web version points to the Android app; the Android app hides those links', () => {
+  const h = dist('index.html'), css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+  const home = h.slice(h.indexOf('id="scrHome"'), h.indexOf('</section>', h.indexOf('id="scrHome"')));
+  const link = '<p class="android-link web-only"><a href="/android.html">Also available as an Android app →</a></p>';
+  assert.ok(home.includes(link), 'home-screen link');
+  assert.ok(home.indexOf('class="trust"') < home.indexOf('android-link') && home.indexOf('android-link') < home.indexOf('id="drop"'), 'right under the privacy line');
+  assert.match(h, /Source code<\/a><a class="btn web-only" href="\/android\.html">Android app<\/a>/, 'About: next to Source code');
+  assert.match(css, /\.native \.web-only\{display:none\}/, 'hidden in the Android app');
+  assert.match(css, /html:not\(\.native\) \.native-only\{display:none\}/, 'Android-only buttons hidden on the web');
+  assert.match(h, /document\.documentElement\.classList\.add\('native'\)/, 'the Android app marks the page');
+  for (const m of h.matchAll(/<a\b[^>]*android\.html[^>]*>/g)) assert.ok(!/target=/.test(m[0]), 'same tab');
+  assert.ok(existsSync(new URL('../dist/android.html', import.meta.url)), 'the page it links to exists');
+});
+
+test('Gradle wrapper download is pinned by checksum', () => {
+  const p = readFileSync(new URL('../mobile/android/gradle/wrapper/gradle-wrapper.properties', import.meta.url), 'utf8');
+  assert.match(p, /^distributionUrl=.*gradle-8\.14\.3-all\.zip$/m);
+  assert.match(p, /^distributionSha256Sum=[0-9a-f]{64}$/m);
+});

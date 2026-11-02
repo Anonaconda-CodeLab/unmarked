@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5
+- The web version points to the Android app: a quiet "Also available as an Android app →" line under the privacy
+  line, and an "Android app" button in About next to "Source code". The Android app itself doesn't show them.
+- Android builds check the Gradle download against its published checksum before using it.
+
 ## 0.1.4
 Fixes from a public code review by CodeRabbit (all 12 comments).
 - Photos: a thumbnail stored inside a JPEG's JFIF header (rare, but some older apps write one) is now listed and
