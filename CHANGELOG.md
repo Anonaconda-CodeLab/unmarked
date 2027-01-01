@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.6
+- **Content Credentials in PDFs** are listed under "What's inside" and always removed, even when "Remove attached
+  files" is unticked. They are a signed record of which app or AI made the document, and when; ChatGPT adds one to
+  the PDFs it makes, naming the AI model. They are stored as a hidden attached file (a PDF 2.0 "associated file"),
+  so before they were removed only together with the other attachments, and never listed.
+- Other associated files, linked from the document or a page but missing from the attachment list, now count as
+  attached files: they are listed by name and follow the "Remove attached files" choice.
+
 ## 0.1.5
 - The web version points to the Android app: a quiet "Also available as an Android app →" line under the privacy
   line, and an "Android app" button in About next to "Source code". The Android app itself doesn't show them.
