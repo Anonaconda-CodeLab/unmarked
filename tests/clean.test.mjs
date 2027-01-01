@@ -403,3 +403,39 @@ test('damaged and hostile files never crash inspection', async () => {
     }
   }
 });
+
+test('PDF: Content Credentials (C2PA) are listed and always removed; other associated files follow the attachment choice', async () => {
+  const doc = await PDFLib.PDFDocument.create(), page = doc.addPage(), ctx = doc.context;
+  const spec = (name, body, rel) => {
+    const ef = ctx.register(ctx.flateStream(Buffer.from(body), { Type: 'EmbeddedFile' }));
+    return ctx.register(ctx.obj({ Type: 'Filespec', F: PDFLib.PDFString.of(name), UF: PDFLib.PDFHexString.fromText(name), AFRelationship: rel, EF: { F: ef } }));
+  };
+  // as ChatGPT writes it: linked only from the catalog's /AF; plus one on a page, one in the attachment list, and an ordinary associated file
+  const manifest = spec('manifest.c2pa', 'jumbc2pa ChatGPT gpt-6-thinking OpenAI Media Service', 'C2PA_Manifest');
+  const onPage = spec('page.c2pa', 'jumbc2pa page-level-credential', 'C2PA_Manifest');
+  const listed = spec('listed.c2pa', 'jumbc2pa listed-credential', 'C2PA_Manifest');
+  const notes = spec('notes.txt', 'private associated notes', 'Supplement');
+  doc.catalog.set(N('AF'), ctx.obj([manifest, notes]));
+  page.node.set(N('AF'), ctx.obj([onPage]));
+  doc.catalog.set(N('Names'), ctx.obj({ EmbeddedFiles: { Names: [PDFLib.PDFHexString.fromText('listed.c2pa'), listed] } }));
+  const pdf = await doc.save({ useObjectStreams: false });
+
+  const r = await C.inspect(pdf, base);
+  const cc = r.findings.find(f => f.id === 'c2pa');
+  assert.ok(cc, 'Content Credentials are listed');
+  assert.equal(C.isRemoved(cc, {}), true, 'not tied to an option');
+  const att = r.findings.find(f => f.id === 'attachments');
+  assert.ok(att && /notes\.txt/.test(att.value), 'an associated file outside the attachment list counts as an attachment');
+  assert.ok(!/c2pa/.test(att.value), 'credentials are not listed as attachments');
+  assert.equal(r.options.attachments, true);
+
+  const secrets = ['ChatGPT', 'page-level-credential', 'listed-credential'];
+  const kept = (await C.clean(pdf, base)).bytes;   // "Remove attached files" unticked
+  const keptStrings = await pdfStrings(kept);
+  for (const s of secrets) assert.ok(!keptStrings.includes(s), s + ' removed');
+  assert.ok(keptStrings.includes('private associated notes'), 'the ordinary associated file stays');
+  assert.ok(!ids(await C.inspect(kept, base)).includes('c2pa'), 'the check after cleaning finds nothing');
+
+  const all = await pdfStrings((await C.clean(pdf, ALL)).bytes);
+  for (const s of [...secrets, 'private associated notes']) assert.ok(!all.includes(s), s + ' removed');
+});

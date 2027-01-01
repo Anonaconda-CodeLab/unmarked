@@ -749,14 +749,30 @@
     visit(ctx.trailerInfo.Root);
     return seen;
   }
-  function nameTreeNames(dict, lib, ctx, out = [], depth = 0) {
+  function nameTreeNames(dict, lib, ctx, out = [], depth = 0) {   // [{ name, spec }]
     const K = pdfKit(lib); if (!K.isDict(dict) || depth > 20) return out;
     const names = dict.lookup(K.N('Names'));
-    if (K.isArr(names)) for (let i = 0; i < names.size(); i += 2) out.push(K.str(names.lookup(i)));
+    if (K.isArr(names)) for (let i = 0; i < names.size(); i += 2) out.push({ name: K.str(names.lookup(i)), spec: names.lookup(i + 1) });
     const kids = dict.lookup(K.N('Kids'));
     if (K.isArr(kids)) for (let i = 0; i < kids.size(); i++) nameTreeNames(kids.lookup(i), lib, ctx, out, depth + 1);
     return out;
   }
+  function pruneNameTree(dict, lib, drop, depth = 0) {   // removes the entries whose value drop() matches
+    const K = pdfKit(lib); if (!K.isDict(dict) || depth > 20) return;
+    const names = dict.lookup(K.N('Names'));
+    if (K.isArr(names)) {
+      const keep = [];
+      for (let i = 0; i + 1 < names.size(); i += 2) if (!drop(names.lookup(i + 1))) keep.push(names.get(i), names.get(i + 1));
+      if (keep.length !== names.size()) dict.set(K.N('Names'), dict.context.obj(keep));
+    }
+    const kids = dict.lookup(K.N('Kids'));
+    if (K.isArr(kids)) for (let i = 0; i < kids.size(); i++) pruneNameTree(kids.lookup(i), lib, drop, depth + 1);
+  }
+  // Associated files (/AF, PDF 2.0) are files linked from the catalog, a page or any other object, often without being
+  // in the attachment list. Content Credentials (C2PA) are stored this way, marked /AFRelationship /C2PA_Manifest:
+  // a signed record of the app or AI that made the document (ChatGPT adds one, naming the model and the time).
+  const isC2paSpec = (o, K) => K.isDict(o) && o.lookup(K.N('AFRelationship')) === K.N('C2PA_Manifest');
+  const specName = (o, K) => K.str(o.lookup(K.N('UF')) || o.lookup(K.N('F'))) || 'attached file';
   const MARKUP_KEEP = new Set(['/Link', '/Widget']);
   // a stream's decoded bytes, or null when it is damaged or would unpack past the limit
   function pdfDecode(o, lib) {
@@ -820,7 +836,12 @@
     const cat = doc.catalog;
     let xmpCount = 0, thumbs = 0, piece = 0, js = 0, annCount = 0, authors = new Set(), photos = 0, photoGps = 0, fields = 0, layers = 0;
     const sigs = new Set(), submits = new Set(); let imports = 0;
+    const c2pa = new Set(), afFiles = new Map();   // associated files: Content Credentials, and other files with their names
     const seen = walk(doc, lib, (o, parent, key) => {
+      if (key === '/AF' && K.isArr(o)) for (let i = 0; i < o.size(); i++) {
+        const s = o.lookup(i); if (!K.isDict(s)) continue;
+        if (isC2paSpec(s, K)) c2pa.add(s); else if (s.has(K.N('EF'))) afFiles.set(s, specName(s, K));
+      }
       if (key === '/Metadata' && K.isStream(o)) xmpCount++;
       if (key === '/Thumb') thumbs++;
       if (key === '/PieceInfo') piece++;
@@ -867,7 +888,14 @@
     if (piece) out.push(F('pieceinfo', 'Private editing data', 'data left by the app that made it (for example Illustrator or Word)', 'medium'));
     // attachments
     const names = cat.lookup(K.N('Names'));
-    const files = K.isDict(names) ? nameTreeNames(names.lookup(K.N('EmbeddedFiles')), lib, ctx) : [];
+    const files = [];
+    for (const e of K.isDict(names) ? nameTreeNames(names.lookup(K.N('EmbeddedFiles')), lib, ctx) : []) {
+      if (isC2paSpec(e.spec, K)) { c2pa.add(e.spec); continue; }
+      files.push(e.name); afFiles.delete(e.spec);
+    }
+    files.push(...afFiles.values());   // associated files that are not in the attachment list
+    if (c2pa.size) out.push(F('c2pa', 'Content Credentials', 'a signed record of which app or AI made the document, and when', 'medium',
+      { note: 'Stored as a hidden attached file. Always removed.' }));
     let fileAnnots = 0;
     for (const page of doc.getPages()) {
       const annots = page.node.lookup(K.N('Annots'));
@@ -934,6 +962,8 @@
       if (opts.removeScripts) names.delete(K.N('JavaScript'));
     }
     if (opts.removeAttachments) cat.delete(K.N('AF'));
+    // Content Credentials go whatever the attachment choice (the associated-file lists are filtered in the walk below)
+    if (K.isDict(names) && names.has(K.N('EmbeddedFiles'))) pruneNameTree(names.lookup(K.N('EmbeddedFiles')), lib, s => isC2paSpec(s, K));
     // digital signatures: the change made by cleaning would make them invalid anyway
     cat.delete(K.N('DSS')); cat.delete(K.N('Perms'));
     const af = cat.lookup(K.N('AcroForm'));
@@ -951,6 +981,13 @@
       if (isSigDict(o, K) && K.isDict(parent) && key) { parent.delete(K.N(key.slice(1))); return false; }
       if (!K.isDict(o)) return true;
       for (const k of ALWAYS) if (o.has(K.N(k))) o.delete(K.N(k));
+      if (o.has(K.N('AF'))) {
+        const list = o.lookup(K.N('AF'));
+        if (K.isArr(list)) {
+          const keep = list.asArray().filter(s => !isC2paSpec(ctx.lookup(s), K));
+          if (!keep.length) o.delete(K.N('AF')); else if (keep.length !== list.size()) o.set(K.N('AF'), ctx.obj(keep));
+        } else if (isC2paSpec(list, K)) o.delete(K.N('AF'));
+      }
       if (isSigField(o, K)) {   // an empty signature field stays; its value and its picture (often the signer's name) go
         o.delete(K.N('V')); o.delete(K.N('AP'));
         const kids = o.lookup(K.N('Kids')); if (K.isArr(kids)) for (let i = 0; i < kids.size(); i++) { const w = kids.lookup(i); if (K.isDict(w)) w.delete(K.N('AP')); }

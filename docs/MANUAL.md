@@ -87,6 +87,8 @@ Removed:
 - **XMP metadata**, document IDs and edit history
 - **Earlier saved versions**: many apps add edits to the end of a PDF and leave the old version inside the file.
   Unmarked writes a fresh copy containing only the current version.
+- **Content Credentials**: a signed record of which app or AI made the document, and when (ChatGPT adds one to the
+  PDFs it makes). It is stored as a hidden attached file and is always removed, whatever you choose for attachments.
 - **Camera data inside photos** placed in the document
 - **Page thumbnails** and private editing data left by apps such as Word or Illustrator
 - **Digital signatures**: the signer's name, email, place, reason, signing time and certificate. Any change to a
